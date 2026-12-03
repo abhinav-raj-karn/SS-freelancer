@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Employees{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Employees</h1>
+    <p class="muted" style="margin:0">Enroll a face once, then the kiosk recognises the person automatically.</p>
+  </div>
+  <a class="btn" href="/admin/employees/new">Add employee</a>
+</div>
+
+<div class="panel table-wrap">
+  {% if employees %}
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Code</th><th>Shift</th><th>Monthly salary</th><th>Face</th><th>PIN</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for employee in employees %}
+      <tr>
+        <td><strong>{{ employee.name }}</strong>{% if employee.email %}<div class="small muted">{{ employee.email }}</div>{% endif %}</td>
+        <td>{{ employee.code or '—' }}</td>
+        <td>{{ employee.shift_name or '—' }}</td>
+        <td>{{ '%.2f'|format(employee.monthly_salary or 0) }}</td>
+        <td>{% if employee.face_embedding %}<span class="badge ok">enrolled</span>{% else %}<span class="badge warn">missing</span>{% endif %}</td>
+        <td>{% if employee.pin %}<span class="badge ok">set</span>{% else %}<span class="badge">none</span>{% endif %}</td>
+        <td>{% if employee.active %}<span class="badge ok">active</span>{% else %}<span class="badge">inactive</span>{% endif %}</td>
+        <td>
+          <div class="actions">
+            <a class="btn small secondary" href="/admin/employees/{{ employee.id }}/edit">Edit</a>
+            <a class="btn small secondary" href="/admin/employees/{{ employee.id }}/enroll">Enroll face</a>
+            <form method="post" action="/admin/employees/{{ employee.id }}/toggle">
+              <button class="small {{ 'danger' if employee.active else 'secondary' }}" type="submit">
+                {{ 'Deactivate' if employee.active else 'Activate' }}
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No employees yet. <a href="/admin/employees/new">Add the first one</a>.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Enroll face · {{ employee.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Enroll face — {{ employee.name }}</h1>
+    <p class="muted" style="margin:0">
+      Capture 5 frames in good light, facing the camera. These are converted to a local embedding;
+      raw photos are not stored.
+    </p>
+  </div>
+  <a class="btn secondary" href="/admin/employees">Back</a>
+</div>
+
+<div class="grid cols-2">
+  <div class="panel">
+    <div style="position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3">
+      <video id="video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video>
+      <canvas id="canvas" style="display:none"></canvas>
+      <div id="overlay" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,12,20,.72);font-size:22px;text-align:center;padding:20px"></div>
+    </div>
+    <div class="toolbar" style="margin-top:14px">
+      <button id="capture" type="button">Capture 5 frames</button>
+      <span class="small muted" id="status">
+        {% if employee.face_embedding %}Current enrollment exists; capturing again replaces it.{% else %}Not enrolled yet.{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">Tips for a reliable match</h2>
+    <ul class="muted small" style="line-height:1.9">
+      <li>Face the camera straight on, eyes open.</li>
+      <li>Use even lighting; avoid strong backlight.</li>
+      <li>Only one person in frame.</li>
+      <li>Remove sunglasses and masks.</li>
+      <li>Keep the background simple if possible.</li>
+    </ul>
+    <div class="notice small">
+      If the face is already enrolled, capture again only if recognition is failing.
+      The new embedding replaces the old one.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const overlay = document.getElementById('overlay');
+  const statusEl = document.getElementById('status');
+  const button = document.getElementById('capture');
+  const EMPLOYEE_ID = {{ employee.id }};
+  const FRAMES = 5;
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } }, audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+    } catch (err) {
+      statusEl.textContent = 'Camera error: ' + err.message;
+    }
+  }
+
+  function snap() {
+    const width = Math.min(video.videoWidth || 640, 960);
+    const height = Math.round(width * (video.videoHeight || 480) / (video.videoWidth || 640));
+    canvas.width = width; canvas.height = height;
+    canvas.getContext('2d').drawImage(video, 0, 0, width, height);
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+  }
+
+  async function capture() {
+    button.disabled = true;
+    statusEl.textContent = 'Capturing…';
+    try {
+      const form = new FormData();
+      form.append('employee_id', EMPLOYEE_ID);
+      for (let i = 0; i < FRAMES; i++) {
+        overlay.style.display = 'flex';
+        overlay.textContent = `Frame ${i + 1} / ${FRAMES}`;
+        await sleep(250);
+        const blob = await snap();
+        if (blob) form.append('frames', blob, `frame-${i}.jpg`);
+      }
+      overlay.textContent = 'Saving…';
+      const response = await fetch('/admin/api/enroll', { method: 'POST', body: form });
+      const data = await response.json();
+      overlay.style.display = 'none';
+      statusEl.textContent = data.message;
+      statusEl.style.color = data.status === 'ok' ? 'var(--ok)' : 'var(--danger)';
+    } catch (err) {
+      overlay.style.display = 'none';
+      statusEl.textContent = 'Failed: ' + err.message;
+      statusEl.style.color = 'var(--danger)';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  button.addEventListener('click', capture);
+  startCamera();
+</script>
+{% endblock %}

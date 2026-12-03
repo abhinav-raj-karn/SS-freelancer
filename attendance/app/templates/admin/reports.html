@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Monthly reports</h1>
+    <p class="muted" style="margin:0">Generate a draft, review the numbers, then approve to email the PDF/CSV and ping Discord.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="post" action="/admin/reports/generate" class="toolbar">
+    <label for="month" style="margin:0">Month</label>
+    <select id="month" name="month">
+      {% for option in months %}
+      <option value="{{ option }}">{{ option }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Generate draft</button>
+  </form>
+  <p class="small muted" style="margin-bottom:0;margin-top:10px">
+    Generating a draft recalculates attendance and salary for the month and creates the PDF/CSV files.
+    Nothing is emailed until you approve.
+  </p>
+</div>
+
+<h2>Report history</h2>
+<div class="panel table-wrap">
+  {% if reports %}
+  <table>
+    <thead><tr><th>Month</th><th>Status</th><th>Created</th><th>Approved / sent</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for report in reports %}
+      <tr>
+        <td><strong>{{ report.month }}</strong></td>
+        <td><span class="badge {{ 'ok' if report.status == 'sent' else 'warn' }}">{{ report.status }}</span></td>
+        <td class="small">{{ report.created_at|localtime }}</td>
+        <td class="small">{{ report.approved_at|localtime if report.approved_at else '—' }}</td>
+        <td>
+          <div class="actions">
+            <a class="btn small secondary" href="/admin/reports/{{ report.id }}">View</a>
+            {% if report.pdf_path %}<a class="btn small secondary" href="/admin/reports/{{ report.id }}/download/pdf">PDF</a>{% endif %}
+            {% if report.csv_path %}<a class="btn small secondary" href="/admin/reports/{{ report.id }}/download/csv">CSV</a>{% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No reports generated yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Report {{ report.month if report else '' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Report — {{ summary.month if summary else '' }}</h1>
+    <p class="muted" style="margin:0">
+      {% if report %}Status: <span class="badge {{ 'ok' if report.status == 'sent' else 'warn' }}">{{ report.status }}</span>{% endif %}
+      · {{ summary.working_days if summary else 0 }} working days
+      · grace {{ summary.grace_days if summary else 0 }} day(s)
+    </p>
+  </div>
+  <div class="toolbar no-print">
+    <a class="btn secondary" href="/admin/reports">Back</a>
+    {% if report and report.pdf_path %}<a class="btn secondary" href="/admin/reports/{{ report.id }}/download/pdf">Download PDF</a>{% endif %}
+    {% if report and report.csv_path %}<a class="btn secondary" href="/admin/reports/{{ report.id }}/download/csv">Download CSV</a>{% endif %}
+  </div>
+</div>
+
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+{% if warning %}<div class="notice">{{ warning }}</div>{% endif %}
+
+<div class="panel table-wrap">
+  {% if summary and summary.rows %}
+  <table>
+    <thead>
+      <tr>
+        <th>Employee</th><th>Salary</th><th>Present</th><th>Half</th><th>Absent</th>
+        <th>Units</th><th>Chargeable</th><th>Daily wage</th><th>Deduction</th><th>Overtime</th><th>Net</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in summary.rows %}
+      <tr>
+        <td><strong>{{ row.name }}</strong>{% if row.code %}<div class="small muted">{{ row.code }}</div>{% endif %}</td>
+        <td>{{ '%.2f'|format(row.monthly_salary) }}</td>
+        <td>{{ row.present_days }}</td>
+        <td>{{ row.half_days }}</td>
+        <td>{{ row.absent_days }}</td>
+        <td>{{ row.absence_units }}</td>
+        <td>{{ row.chargeable_units }}</td>
+        <td>{{ '%.2f'|format(row.daily_wage) }}</td>
+        <td>{{ '%.2f'|format(row.deduction) }}</td>
+        <td>{{ '%.2f'|format(row.overtime) }}</td>
+        <td><strong>{{ '%.2f'|format(row.net_salary) }}</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="8">Totals</th>
+        <th>{{ '%.2f'|format(summary.totals.deduction or 0) }}</th>
+        <th>{{ '%.2f'|format(summary.totals.overtime or 0) }}</th>
+        <th>{{ '%.2f'|format(summary.totals.net_salary or 0) }}</th>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+    <div class="empty">No salary rows. Add active employees with a monthly salary first.</div>
+  {% endif %}
+</div>
+
+<div class="panel no-print" style="margin-top:18px">
+  {% if report and report.status == 'sent' %}
+    <p style="margin:0 0 12px">This report was already sent. You can resend the same files if needed.</p>
+  {% else %}
+    <p style="margin:0 0 12px">Approving will email the PDF and CSV to the configured recipient and send a
+      Discord notification. Discord receives only “report ready”, never salary data.</p>
+  {% endif %}
+  {% if report %}
+  <form method="post" action="/admin/reports/{{ report.id }}/approve">
+    <button type="submit">{{ 'Resend email + Discord' if report.status == 'sent' else 'Approve & send' }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

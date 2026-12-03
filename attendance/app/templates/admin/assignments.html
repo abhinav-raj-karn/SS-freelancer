@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Shift assignments{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Shift assignments</h1>
+    <p class="muted" style="margin:0">Default shifts apply every day. Add a dated assignment when someone changes shift for a day.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="post" action="/admin/assignments">
+    <div class="row">
+      <div class="field" style="flex:2">
+        <label>Employee</label>
+        <select name="employee_id" required>
+          {% for employee in employees %}
+          <option value="{{ employee.id }}">{{ employee.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>Date</label><input name="work_date" type="date" value="{{ today }}" required></div>
+      <div class="field" style="flex:1.5">
+        <label>Shift</label>
+        <select name="shift_id" required>
+          {% for shift in shifts %}
+          <option value="{{ shift.id }}">{{ shift.name }} ({{ shift.start_time }}–{{ shift.end_time }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="flex:0 0 auto"><label>&nbsp;</label><button type="submit">Assign</button></div>
+    </div>
+  </form>
+</div>
+
+<h2>Upcoming / recent assignments</h2>
+<div class="panel table-wrap">
+  {% if assignments %}
+  <table>
+    <thead><tr><th>Date</th><th>Employee</th><th>Shift</th><th></th></tr></thead>
+    <tbody>
+      {% for assignment in assignments %}
+      <tr>
+        <td>{{ assignment.work_date }}</td>
+        <td>{{ assignment.employee_name }}</td>
+        <td>{{ assignment.shift_name }}</td>
+        <td>
+          <form method="post" action="/admin/assignments/{{ assignment.id }}/delete">
+            <button class="small danger" type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No per-day assignments. Default shifts are being used.</div>
+  {% endif %}
+</div>
+{% endblock %}

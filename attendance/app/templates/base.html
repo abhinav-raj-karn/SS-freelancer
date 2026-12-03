@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Attendance{% endblock %} · {{ company }}</title>
+  <style>
+    :root {
+      --bg: #0b1520;
+      --panel: #122233;
+      --panel-2: #172c41;
+      --line: #24435c;
+      --text: #e8f1f7;
+      --muted: #8fa9bd;
+      --accent: #2dd4bf;
+      --accent-dark: #0f766e;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 80% -10%, #16324a 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header.topbar {
+      display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+      padding: 14px 22px; border-bottom: 1px solid var(--line);
+      background: rgba(11, 21, 32, .85); position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    .brand { font-weight: 700; letter-spacing: .3px; color: var(--text); }
+    .brand small { color: var(--muted); font-weight: 500; }
+    nav.admin-nav { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+    nav.admin-nav a {
+      color: var(--muted); padding: 7px 10px; border-radius: 7px; font-size: 13.5px;
+    }
+    nav.admin-nav a:hover { background: var(--panel-2); color: var(--text); text-decoration: none; }
+    nav.admin-nav a.active { background: var(--accent-dark); color: #ecfeff; }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 26px 22px 60px; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    h1 { font-size: 26px; margin: 0 0 4px; }
+    h2 { font-size: 18px; margin: 28px 0 12px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12.5px; }
+    .panel {
+      background: linear-gradient(180deg, var(--panel), #0f1d2c);
+      border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+    }
+    .grid { display: grid; gap: 16px; }
+    .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    @media (max-width: 860px) { .grid.cols-2, .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; } }
+    .stat { font-size: 30px; font-weight: 700; margin-top: 6px; }
+    .stat-label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; }
+    tbody tr:hover { background: rgba(45, 212, 191, .04); }
+    .table-wrap { overflow-x: auto; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; border-radius: 8px;
+      border: 1px solid var(--line); background: #0c1a27; color: var(--text);
+      font: inherit; font-size: 14px;
+    }
+    input[type="checkbox"] { width: auto; }
+    label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
+    .field { margin-bottom: 14px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+    .row > * { flex: 1; min-width: 140px; }
+    button, .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 15px; border-radius: 9px; border: 1px solid transparent;
+      background: var(--accent); color: #04201c; font-weight: 650; font-size: 14px;
+      cursor: pointer; font-family: inherit;
+    }
+    button:hover, .btn:hover { filter: brightness(1.07); text-decoration: none; }
+    button.secondary, .btn.secondary { background: transparent; border-color: var(--line); color: var(--text); }
+    button.danger { background: transparent; border-color: #7f1d1d; color: var(--danger); }
+    button.small, .btn.small { padding: 6px 10px; font-size: 12.5px; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11.5px;
+      border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
+    }
+    .badge.ok { color: var(--ok); border-color: #14532d; background: rgba(74, 222, 128, .08); }
+    .badge.warn { color: var(--warn); border-color: #78350f; background: rgba(251, 191, 36, .08); }
+    .badge.bad { color: var(--danger); border-color: #7f1d1d; background: rgba(248, 113, 113, .08); }
+    .notice { padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; border: 1px solid var(--line); background: var(--panel-2); }
+    .notice.error { border-color: #7f1d1d; background: rgba(248, 113, 113, .08); color: #fecaca; }
+    .notice.ok { border-color: #14532d; background: rgba(74, 222, 128, .08); color: #bbf7d0; }
+    .login-wrap { max-width: 420px; margin: 9vh auto; }
+    .empty { color: var(--muted); padding: 18px; text-align: center; }
+    code { background: #0c1a27; padding: 2px 6px; border-radius: 5px; font-size: 12.5px; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .toolbar form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .toolbar select, .toolbar input { width: auto; min-width: 130px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .actions form { display: inline-flex; gap: 6px; align-items: center; }
+    .actions select, .actions input { width: auto; min-width: 90px; padding: 5px 7px; font-size: 12.5px; }
+    .inline-form { display: inline; }
+    @media print {
+      header.topbar, .no-print { display: none !important; }
+      body { background: white; color: black; }
+      .panel { border-color: #ccc; background: white; }
+    }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% block nav %}
+  <header class="topbar">
+    <div class="brand">{{ company }} <small>· attendance</small></div>
+    <nav class="admin-nav">
+      <a href="/admin" class="{{ 'active' if request.url.path == '/admin' else '' }}">Dashboard</a>
+      <a href="/admin/employees" class="{{ 'active' if request.url.path.startswith('/admin/employees') else '' }}">Employees</a>
+      <a href="/admin/shifts" class="{{ 'active' if request.url.path.startswith('/admin/shifts') else '' }}">Shifts</a>
+      <a href="/admin/assignments" class="{{ 'active' if request.url.path.startswith('/admin/assignments') else '' }}">Assignments</a>
+      <a href="/admin/daily" class="{{ 'active' if request.url.path.startswith('/admin/daily') else '' }}">Daily</a>
+      <a href="/admin/review" class="{{ 'active' if request.url.path.startswith('/admin/review') else '' }}">Review</a>
+      <a href="/admin/overtime" class="{{ 'active' if request.url.path.startswith('/admin/overtime') else '' }}">Overtime</a>
+      <a href="/admin/holidays" class="{{ 'active' if request.url.path.startswith('/admin/holidays') else '' }}">Holidays</a>
+      <a href="/admin/reports" class="{{ 'active' if request.url.path.startswith('/admin/reports') else '' }}">Reports</a>
+      <a href="/admin/settings" class="{{ 'active' if request.url.path.startswith('/admin/settings') else '' }}">Settings</a>
+      <a href="/admin/audit" class="{{ 'active' if request.url.path.startswith('/admin/audit') else '' }}">Audit</a>
+    </nav>
+    <div class="toolbar">
+      <a class="btn small secondary" href="/">Kiosk</a>
+      <a class="btn small secondary" href="/admin/logout">Logout</a>
+    </div>
+  </header>
+  {% endblock %}
+  <main class="shell">
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

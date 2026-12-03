@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Daily attendance{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Daily attendance</h1>
+    <p class="muted" style="margin:0">Computed from check-in/out events. Use the override column to correct a day; overrides survive recalculation.</p>
+  </div>
+  <form method="get" action="/admin/daily" class="toolbar">
+    <select name="month" onchange="this.form.submit()">
+      {% for option in months %}
+      <option value="{{ option }}" {{ 'selected' if option == month else '' }}>{{ option }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button type="submit">Go</button></noscript>
+  </form>
+</div>
+
+<div class="panel table-wrap">
+  {% if rows %}
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Employee</th><th>Shift</th><th>In</th><th>Out</th><th>Computed</th><th>Effective</th><th>Flags</th><th>Override</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      {% set status = effective_status(row) %}
+      <tr>
+        <td class="small">{{ row.work_date }}</td>
+        <td>{{ row.name }}</td>
+        <td class="small">{{ row.shift_name or '—' }}</td>
+        <td class="small">{{ row.actual_in|timeonly if row.actual_in else '—' }}</td>
+        <td class="small">{{ row.actual_out|timeonly if row.actual_out else '—' }}</td>
+        <td><span class="badge">{{ row.computed_status }}</span></td>
+        <td>
+          <span class="badge {{ 'ok' if status in ('present','holiday') else ('warn' if status == 'half_day' else ('bad' if status == 'absent' else '')) }}">{{ status }}</span>
+          {% if row.manual_status %}<div class="small muted">manual</div>{% endif %}
+        </td>
+        <td class="small muted">{{ row.flags or '—' }}</td>
+        <td>
+          <form method="post" action="/admin/daily/{{ row.employee_id }}/{{ row.work_date }}" class="actions">
+            <input type="hidden" name="month" value="{{ month }}">
+            <select name="manual_status">
+              <option value="" {{ 'selected' if not row.manual_status else '' }}>auto</option>
+              <option value="present" {{ 'selected' if row.manual_status == 'present' else '' }}>present</option>
+              <option value="half_day" {{ 'selected' if row.manual_status == 'half_day' else '' }}>half day</option>
+              <option value="absent" {{ 'selected' if row.manual_status == 'absent' else '' }}>absent</option>
+            </select>
+            <input name="manual_note" value="{{ row.manual_note or '' }}" placeholder="note" style="min-width:110px">
+            <button class="small secondary" type="submit">Save</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No attendance rows for {{ month }}. They appear after check-ins or when you open a report.</div>
+  {% endif %}
+</div>
+{% endblock %}

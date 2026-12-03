@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Shifts{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Shifts</h1>
+    <p class="muted" style="margin:0">Set the real timings here. Tick “crosses midnight” for shifts that end the next day.</p>
+  </div>
+</div>
+
+<div class="panel table-wrap">
+  <table>
+    <thead><tr><th>Name</th><th>Start</th><th>End</th><th>Crosses midnight</th><th>Default for</th><th>Save</th></tr></thead>
+    <tbody>
+      {% for shift in shifts %}
+      <tr>
+        <form method="post" action="/admin/shifts/{{ shift.id }}/edit">
+          <td><input name="name" value="{{ shift.name }}" required></td>
+          <td><input name="start_time" type="time" value="{{ shift.start_time }}" required></td>
+          <td><input name="end_time" type="time" value="{{ shift.end_time }}" required></td>
+          <td><input name="crosses_midnight" type="checkbox" value="1" {{ 'checked' if shift.crosses_midnight else '' }}></td>
+          <td class="small muted">{{ counts.get(shift.id, 0) }} employee(s)</td>
+          <td><button class="small" type="submit">Save</button></td>
+        </form>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Add shift</h2>
+<div class="panel">
+  <form method="post" action="/admin/shifts/new">
+    <div class="row">
+      <div class="field" style="flex:2"><label>Name</label><input name="name" required placeholder="Evening"></div>
+      <div class="field"><label>Start</label><input name="start_time" type="time" required value="09:00"></div>
+      <div class="field"><label>End</label><input name="end_time" type="time" required value="17:00"></div>
+      <div class="field" style="flex:0 0 auto;min-width:0">
+        <label>&nbsp;</label>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--text);font-size:13px">
+          <input name="crosses_midnight" type="checkbox" value="1"> crosses midnight
+        </label>
+      </div>
+      <div class="field" style="flex:0 0 auto"><label>&nbsp;</label><button type="submit">Add</button></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

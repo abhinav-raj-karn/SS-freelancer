@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <div class="muted">{{ today }}</div>
+  </div>
+  <div class="toolbar">
+    <a class="btn" href="/admin/reports">Generate report</a>
+    <a class="btn secondary" href="/admin/review">Review queue</a>
+  </div>
+</div>
+
+<div class="grid cols-4">
+  <div class="panel"><div class="stat-label">Active employees</div><div class="stat">{{ counts.employees }}</div></div>
+  <div class="panel"><div class="stat-label">Pending reviews</div><div class="stat" style="color:var(--warn)">{{ counts.reviews }}</div></div>
+  <div class="panel"><div class="stat-label">Events today</div><div class="stat">{{ counts.today_events }}</div></div>
+  <div class="panel"><div class="stat-label">Reports</div><div class="stat">{{ counts.reports }}</div></div>
+</div>
+
+<h2>Today</h2>
+<div class="panel table-wrap">
+  {% if today_status %}
+  <table>
+    <thead><tr><th>Employee</th><th>Status</th><th>Check in</th><th>Check out</th><th>Shift</th><th>Flags</th></tr></thead>
+    <tbody>
+      {% for row in today_status %}
+      <tr>
+        <td>{{ row.name }}</td>
+        <td><span class="badge {{ 'ok' if effective_status(row) in ('present','holiday') else ('warn' if effective_status(row) == 'half_day' else ('bad' if effective_status(row) == 'absent' else '')) }}">{{ effective_status(row) }}</span></td>
+        <td class="small">{{ row.actual_in|timeonly if row.actual_in else '—' }}</td>
+        <td class="small">{{ row.actual_out|timeonly if row.actual_out else '—' }}</td>
+        <td class="small">{{ row.shift_name or '—' }}</td>
+        <td class="small muted">{{ row.flags or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No attendance computed for today yet. It appears after the first check-in.</div>
+  {% endif %}
+</div>
+
+<h2>Recent events</h2>
+<div class="panel table-wrap">
+  {% if recent %}
+  <table>
+    <thead><tr><th>Time</th><th>Employee</th><th>Type</th><th>Shift</th><th>Status</th><th>Confidence</th><th>Note</th></tr></thead>
+    <tbody>
+      {% for event in recent %}
+      <tr>
+        <td class="small">{{ event.ts|localtime }}</td>
+        <td>{{ event.employee_name or '—' }}</td>
+        <td>{{ event.event_type.replace('_', ' ') }}</td>
+        <td class="small">{{ event.shift_name or '—' }}</td>
+        <td><span class="badge {{ 'ok' if event.status == 'matched' else ('warn' if event.status == 'review_needed' else '') }}">{{ event.status }}</span></td>
+        <td class="small">{{ '%.2f'|format(event.confidence) if event.confidence is not none else '—' }}</td>
+        <td class="small muted">{{ event.note or '' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No events yet.</div>
+  {% endif %}
+</div>
+
+<h2>Recent admin actions</h2>
+<div class="panel table-wrap">
+  {% if audits %}
+  <table>
+    <thead><tr><th>When</th><th>Action</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for item in audits %}
+      <tr><td class="small">{{ item.ts|localtime }}</td><td>{{ item.action }}</td><td class="small muted">{{ item.detail }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No admin actions logged yet.</div>
+  {% endif %}
+</div>
+{% endblock %}
