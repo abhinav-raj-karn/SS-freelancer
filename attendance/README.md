@@ -37,13 +37,14 @@ enrollment, so the very first enrollment may take a little longer.
 > **Face model licence:** InsightFace's `buffalo_l` pretrained model is licensed for
 > non-commercial research use only. This app is fine for personal/testing use as shipped.
 > For a commercial office, review the current InsightFace model licence and arrange a
-> commercially licensed model before relying on face matching (the PIN fallback still works).
+> commercially licensed model before relying on face matching. PIN fallback is still available,
+> but it requires a photo and admin approval.
 
 ## First-time setup
 
 1. **Shifts** → set the real morning/afternoon/night timings. The seeded times are placeholders.
    Tick “crosses midnight” for the night shift.
-2. **Employees** → add each person with name, salary, default shift, and a PIN fallback.
+2. **Employees** → add each person with name, salary, default shift, and optionally a PIN.
    Saving a new employee takes you straight to **Enroll face**.
 3. **Enroll face** → capture 5 frames in good light. Only the embedding is stored, not the photos.
 4. **Holidays** → add paid/unpaid holidays for the month (can be done later).
@@ -58,6 +59,9 @@ enrollment, so the very first enrollment may take a little longer.
 - If check-out is missing after shift end → auto-closed at shift end, flagged `missing_out` for review.
 - Low confidence / no face / multiple faces → **review queue** with a snapshot of the attempt.
   Admin identifies the person, assigns the employee, and approves; the snapshot is then deleted.
+- **PIN fallback** takes the same photos and goes to the review queue with the claimed employee
+  prefilled. It does **not** count as attendance until an admin approves the photo, so a shared
+  PIN cannot mark someone present on its own.
 - Manual overrides in **Daily** always win over computed values and survive recalculation.
 
 ### Salary formula

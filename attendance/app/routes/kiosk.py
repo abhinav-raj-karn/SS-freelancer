@@ -17,6 +17,15 @@ router = APIRouter()
 MAX_FRAME_BYTES = 8 * 1024 * 1024
 
 
+async def _read_images(frames: list[UploadFile] | None) -> list[bytes]:
+    images = []
+    for frame in (frames or [])[:10]:
+        data = await frame.read()
+        if data and len(data) <= MAX_FRAME_BYTES:
+            images.append(data)
+    return images
+
+
 def _record_event(connection, employee, action: str, confidence: float, note: str) -> dict:
     moment = now_local()
     shift, work_date = resolve_context(connection, moment, employee)
@@ -58,7 +67,7 @@ def _record_review(
     image: bytes | None = None,
 ) -> dict:
     moment = now_local()
-    shift, work_date = resolve_context(connection, moment, None)
+    shift, work_date = resolve_context(connection, moment, candidate)
     event_time = iso(now_utc())
     cursor = connection.execute(
         "INSERT INTO attendance_events"
@@ -115,18 +124,17 @@ def kiosk_page(request: Request):
 @router.post("/api/capture")
 async def capture(
     action: str = Form(...),
-    frames: list[UploadFile] = File(...),
+    frames: list[UploadFile] | None = File(None),
 ):
     if action not in ("check_in", "check_out"):
         return JSONResponse({"status": "error", "message": "Unknown action."}, status_code=400)
-    if not frames:
-        return JSONResponse({"status": "error", "message": "No frames received."}, status_code=400)
 
-    images = []
-    for frame in frames[:10]:
-        data = await frame.read()
-        if data and len(data) <= MAX_FRAME_BYTES:
-            images.append(data)
+    images = await _read_images(frames)
+    if not images:
+        return JSONResponse(
+            {"status": "error", "message": "No usable photo. Check the camera and try again."},
+            status_code=400,
+        )
 
     result = get_face_service().embed_frames(images)
     # Middle frame is usually the sharpest after the countdown.
@@ -169,16 +177,34 @@ async def capture(
 
 
 @router.post("/api/pin")
-async def pin_login(request: Request):
-    payload = await request.json()
-    action = payload.get("action", "")
-    pin = str(payload.get("pin", "")).strip()
+async def pin_login(
+    action: str = Form(...),
+    pin: str = Form(""),
+    frames: list[UploadFile] | None = File(None),
+):
     if action not in ("check_in", "check_out"):
         return JSONResponse({"status": "error", "message": "Unknown action."}, status_code=400)
+    pin = pin.strip()
+    if not pin:
+        return JSONResponse({"status": "error", "message": "Enter a PIN."}, status_code=400)
+
+    images = await _read_images(frames)
+    if not images:
+        return JSONResponse(
+            {"status": "error", "message": "A photo is required for PIN fallback. Check the camera and try again."},
+            status_code=400,
+        )
+    snapshot = images[len(images) // 2]
     with db() as connection:
         employee = connection.execute(
             "SELECT * FROM employees WHERE active = 1 AND pin = ?", (pin,)
         ).fetchone()
         if employee is None:
-            return JSONResponse(_record_review(connection, action, "invalid_pin"))
-        return JSONResponse(_record_event(connection, employee, action, 1.0, "pin_fallback"))
+            return JSONResponse(_record_review(connection, action, "invalid_pin", image=snapshot))
+        # A PIN is only a claim. The photo must be approved by an admin before
+        # the event counts as attendance.
+        return JSONResponse(
+            _record_review(
+                connection, action, "pin_fallback", candidate=employee, image=snapshot
+            )
+        )

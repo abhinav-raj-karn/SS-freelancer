@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1>Review queue</h1>
-    <p class="muted" style="margin:0">Low-confidence or unknown captures wait here. Assign the correct employee, then approve.</p>
+    <p class="muted" style="margin:0">Low-confidence captures, unknown faces and PIN fallbacks wait here. Verify the photo, then approve.</p>
   </div>
 </div>
 
@@ -17,10 +17,18 @@
         <strong>{{ event.event_type.replace('_', ' ')|capitalize }}</strong>
         <span class="muted small">· {{ event.ts|localtime }} · {{ event.shift_name or 'unknown shift' }}</span>
         <div class="small muted" style="margin-top:4px">
-          Confidence: {{ '%.3f'|format(event.confidence) if event.confidence is not none else '—' }}
-          · Note: {{ event.note or '—' }}
-          {% if event.candidate_name %}· Possible match: <b>{{ event.candidate_name }}</b>{% endif %}
+          {% if event.note != 'pin_fallback' %}
+            Confidence: {{ '%.3f'|format(event.confidence) if event.confidence is not none else '—' }} ·
+          {% endif %}
+          Note: {{ event.note or '—' }}
+          {% if event.candidate_name and event.note == 'pin_fallback' %}· Claimed employee: <b>{{ event.candidate_name }}</b>{% endif %}
+          {% if event.candidate_name and event.note != 'pin_fallback' %}· Possible match: <b>{{ event.candidate_name }}</b>{% endif %}
         </div>
+        {% if event.note == 'pin_fallback' %}
+        <div class="small" style="margin-top:6px;color:#f0b429">
+          PIN fallback: confirm the person in the photo matches the claimed employee before approving.
+        </div>
+        {% endif %}
       </div>
     </div>
     {% if event.image_path %}
@@ -32,7 +40,7 @@
       <div class="small muted" style="margin-top:6px">Snapshot from this attempt. Deleted after you approve or reject.</div>
     </div>
     {% else %}
-    <div class="small muted" style="margin-bottom:12px">No photo for this attempt (for example, a PIN entry).</div>
+    <div class="small muted" style="margin-bottom:12px">No photo was saved for this attempt.</div>
     {% endif %}
     <form method="post" action="/admin/review/{{ event.id }}">
       <div class="row">
