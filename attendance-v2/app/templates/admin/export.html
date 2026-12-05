@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Export{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Attendance export</h1>
+    <p class="muted" style="margin:0">Monthly attendance summary (no salary/money). Approved overtime duration is included.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="get" action="/admin/export" class="toolbar">
+    <label for="month" style="margin:0">Month</label>
+    <select id="month" name="month">
+      {% for option in months %}
+      <option value="{{ option }}" {{ 'selected' if option == month else '' }}>{{ option }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">View</button>
+    <a class="btn secondary" href="/admin/export/download?month={{ month }}">Download CSV</a>
+  </form>
+</div>
+
+<h2>Summary for {{ month }}</h2>
+<div class="panel table-wrap">
+  {% if rows %}
+  <table>
+    <thead>
+      <tr><th>Employee</th><th>Code</th><th>Present</th><th>Half days</th><th>Absent</th><th>Holidays</th><th>Pending</th><th>Approved OT</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><a href="/admin/employees/{{ row.employee_id }}?month={{ month }}">{{ row.name }}</a></td>
+        <td>{{ row.code or '—' }}</td>
+        <td>{{ row.present_days }}</td>
+        <td>{{ row.half_days }}</td>
+        <td>{{ row.absent_days }}</td>
+        <td>{{ row.holiday_days }}</td>
+        <td>{{ row.pending_days }}</td>
+        <td>{{ row.approved_overtime }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No active employees.</div>
+  {% endif %}
+</div>
+{% endblock %}

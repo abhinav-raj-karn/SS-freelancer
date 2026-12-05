@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ employee.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ employee.name }}</h1>
+    <p class="muted" style="margin:0">
+      {{ employee.code or 'No code' }} · {{ employee.shift_name or 'No default shift' }}
+      · Face: {{ 'enrolled' if employee.face_embedding else 'missing' }}
+      · PIN: {{ 'set' if employee.pin else 'none' }}
+    </p>
+  </div>
+  <div class="toolbar">
+    <a class="btn secondary" href="/admin/employees/{{ employee.id }}/edit">Edit</a>
+    <a class="btn secondary" href="/admin/employees">All employees</a>
+  </div>
+</div>
+
+<div class="panel" style="margin-bottom:16px">
+  <div class="toolbar" style="justify-content:space-between">
+    <div class="toolbar">
+      <a class="btn small secondary" href="/admin/employees/{{ employee.id }}?month={{ prev_month }}">&larr; Prev</a>
+      <strong>{{ month }}</strong>
+      <a class="btn small secondary" href="/admin/employees/{{ employee.id }}?month={{ next_month }}">Next &rarr;</a>
+    </div>
+    <form method="get" action="/admin/employees/{{ employee.id }}" class="toolbar">
+      <select name="month" onchange="this.form.submit()">
+        {% for option in months %}
+        <option value="{{ option }}" {{ 'selected' if option == month else '' }}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+</div>
+
+<div class="grid cols-4" style="margin-bottom:16px">
+  <div class="panel"><div class="stat-label">Present</div><div class="stat" style="color:var(--ok)">{{ counts.present }}</div></div>
+  <div class="panel"><div class="stat-label">Half day</div><div class="stat" style="color:var(--warn)">{{ counts.half_day }}</div></div>
+  <div class="panel"><div class="stat-label">Absent</div><div class="stat" style="color:var(--danger)">{{ counts.absent }}</div></div>
+  <div class="panel"><div class="stat-label">Approved overtime</div><div class="stat" style="font-size:24px">{{ format_minutes(approved_overtime_minutes) }}</div><div class="small muted">Holiday: {{ counts.holiday }} · Pending: {{ counts.pending }}</div></div>
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">Attendance calendar</h2>
+  <div class="toolbar small muted" style="margin-bottom:12px;gap:12px">
+    <span><span class="badge ok">present</span></span>
+    <span><span class="badge warn">half day</span></span>
+    <span><span class="badge bad">absent</span></span>
+    <span><span class="badge">holiday / no record</span></span>
+  </div>
+  <div class="table-wrap">
+    <table class="calendar">
+      <thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead>
+      <tbody>
+        {% for week in weeks %}
+        <tr>
+          {% for cell in week %}
+          {% if cell %}
+          <td class="cal-cell {{ 'today' if cell.is_today else '' }}">
+            <div class="cal-day">{{ cell.day }}</div>
+            {% if cell.status %}
+              <div><span class="badge {{ 'ok' if cell.status in ('present','holiday') else ('warn' if cell.status == 'half_day' or cell.status == 'pending' else ('bad' if cell.status == 'absent' else '')) }}">{{ cell.status.replace('_',' ') }}</span></div>
+            {% elif cell.holiday %}
+              <div><span class="badge">holiday</span></div>
+            {% else %}
+              <div class="small muted">—</div>
+            {% endif %}
+            {% if cell.actual_in or cell.actual_out %}
+              <div class="small muted" style="margin-top:6px">{{ cell.actual_in|timeonly if cell.actual_in else '—' }} - {{ cell.actual_out|timeonly if cell.actual_out else '—' }}</div>
+            {% endif %}
+            {% if cell.holiday %}<div class="small muted">{{ cell.holiday }}</div>{% endif %}
+            {% if cell.flags %}<div class="small muted" style="margin-top:4px">{{ cell.flags }}</div>{% endif %}
+          </td>
+          {% else %}
+          <td class="cal-cell empty-cell"></td>
+          {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h2>Overtime entries ({{ month }})</h2>
+<div class="panel table-wrap">
+  {% if overtime %}
+  <table>
+    <thead><tr><th>Date</th><th>Timing</th><th>Duration</th><th>Status</th><th>Note</th></tr></thead>
+    <tbody>
+      {% for row in overtime %}
+      <tr>
+        <td>{{ row.work_date }}</td>
+        <td>{{ row.start_time }} – {{ row.end_time }}</td>
+        <td>{{ format_minutes(row.minutes) }}</td>
+        <td><span class="badge {{ 'ok' if row.status == 'approved' else ('warn' if row.status == 'pending' else 'bad') }}">{{ row.status }}</span></td>
+        <td class="small muted">{{ row.note or '' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No overtime entries for this month.</div>
+  {% endif %}
+</div>
+
+<style>
+  .calendar th, .calendar td { vertical-align: top; }
+  .cal-cell { min-width: 120px; height: 110px; padding: 10px; }
+  .cal-cell.empty-cell { background: rgba(0,0,0,.12); }
+  .cal-cell.today { outline: 1px solid var(--accent); background: rgba(45,212,191,.05); }
+  .cal-day { font-weight: 700; margin-bottom: 8px; color: var(--muted); }
+</style>
+{% endblock %}

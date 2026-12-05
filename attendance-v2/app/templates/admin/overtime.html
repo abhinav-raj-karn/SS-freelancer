@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Overtime{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Overtime</h1>
+    <p class="muted" style="margin:0">Timed overtime only. Entries start as <b>pending</b> and count only after admin approval. Late checkout does not create overtime automatically.</p>
+  </div>
+  <form method="get" action="/admin/overtime" class="toolbar">
+    <select name="month" onchange="this.form.submit()">
+      {% for option in months %}
+      <option value="{{ option }}" {{ 'selected' if option == month else '' }}>{{ option }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button type="submit">Go</button></noscript>
+  </form>
+</div>
+
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+<div class="grid cols-3" style="margin-bottom:16px">
+  <div class="panel"><div class="stat-label">Approved overtime ({{ month }})</div><div class="stat" style="font-size:24px;color:var(--ok)">{{ format_minutes(totals.approved_minutes) }}</div></div>
+  <div class="panel"><div class="stat-label">Pending overtime ({{ month }})</div><div class="stat" style="font-size:24px;color:var(--warn)">{{ format_minutes(totals.pending_minutes) }}</div></div>
+  <div class="panel"><div class="stat-label">Rule</div><div class="small muted" style="margin-top:8px">Approve only real overtime. Logging out late is recorded as checkout time but does not grant overtime by itself.</div></div>
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">Add overtime request</h2>
+  <form method="post" action="/admin/overtime">
+    <div class="row">
+      <div class="field" style="flex:2">
+        <label>Employee</label>
+        <select name="employee_id" required>
+          {% for employee in employees %}<option value="{{ employee.id }}">{{ employee.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>Date</label><input name="work_date" type="date" value="{{ today }}" required></div>
+      <div class="field"><label>Start time</label><input name="start_time" type="time" required></div>
+      <div class="field"><label>End time</label><input name="end_time" type="time" required></div>
+      <div class="field" style="flex:2"><label>Note</label><input name="note" placeholder="Reason / task (optional)"></div>
+      <div class="field" style="flex:0 0 auto"><label>&nbsp;</label><button type="submit">Add pending</button></div>
+    </div>
+  </form>
+</div>
+
+<h2>Entries for {{ month }}</h2>
+<div class="panel table-wrap">
+  {% if rows %}
+  <table>
+    <thead><tr><th>Date</th><th>Employee</th><th>Timing</th><th>Duration</th><th>Status</th><th>Note</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.work_date }}</td>
+        <td><a href="/admin/employees/{{ row.employee_id }}">{{ row.name }}</a></td>
+        <td>{{ row.start_time }} – {{ row.end_time }}</td>
+        <td><strong>{{ format_minutes(row.minutes) }}</strong></td>
+        <td>
+          <span class="badge {{ 'ok' if row.status == 'approved' else ('warn' if row.status == 'pending' else 'bad') }}">{{ row.status }}</span>
+          {% if row.reviewed_at %}<div class="small muted">{{ row.reviewed_at|localtime }}</div>{% endif %}
+        </td>
+        <td class="small muted">{{ row.note or '' }}</td>
+        <td>
+          <div class="actions">
+            {% if row.status != 'approved' %}
+            <form method="post" action="/admin/overtime/{{ row.id }}/approve">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button class="small" type="submit">Approve</button>
+            </form>
+            {% endif %}
+            {% if row.status != 'rejected' %}
+            <form method="post" action="/admin/overtime/{{ row.id }}/reject">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button class="small secondary" type="submit">Reject</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/admin/overtime/{{ row.id }}/delete">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button class="small danger" type="submit">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No overtime entries for {{ month }}.</div>
+  {% endif %}
+</div>
+{% endblock %}

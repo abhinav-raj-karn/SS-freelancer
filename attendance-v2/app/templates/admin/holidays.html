@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Holidays{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Holidays</h1>
+    <p class="muted" style="margin:0">Paid holidays count as present and stay in the salary divisor. Unpaid holidays are excluded from working days.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="post" action="/admin/holidays">
+    <div class="row">
+      <div class="field"><label>Date</label><input name="work_date" type="date" value="{{ today }}" required></div>
+      <div class="field" style="flex:2"><label>Name</label><input name="name" required placeholder="Diwali"></div>
+      <div class="field" style="flex:0 0 auto;min-width:0">
+        <label>&nbsp;</label>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--text);font-size:13px">
+          <input name="paid" type="checkbox" value="1" checked> paid holiday
+        </label>
+      </div>
+      <div class="field" style="flex:0 0 auto"><label>&nbsp;</label><button type="submit">Add</button></div>
+    </div>
+  </form>
+</div>
+
+<h2>Configured holidays</h2>
+<div class="panel table-wrap">
+  {% if holidays %}
+  <table>
+    <thead><tr><th>Date</th><th>Name</th><th>Type</th><th></th></tr></thead>
+    <tbody>
+      {% for holiday in holidays %}
+      <tr>
+        <td>{{ holiday.work_date }}</td>
+        <td>{{ holiday.name }}</td>
+        <td><span class="badge {{ 'ok' if holiday.paid else '' }}">{{ 'paid' if holiday.paid else 'unpaid' }}</span></td>
+        <td>
+          <form method="post" action="/admin/holidays/{{ holiday.work_date }}/delete">
+            <button class="small danger" type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No holidays configured yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

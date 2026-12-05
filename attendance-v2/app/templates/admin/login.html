@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Admin login{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <div class="panel">
+    <h1>Admin login</h1>
+    <p class="muted small">Manage employees, shifts, attendance review, overtime, and exports.</p>
+    {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+    <form method="post" action="/admin/login">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autofocus required>
+      </div>
+      <button type="submit">Sign in</button>
+    </form>
+    <p class="small muted" style="margin-top:16px;margin-bottom:0;">
+      Set the password with <code>ADMIN_PASSWORD</code> in <code>.env</code>.
+    </p>
+  </div>
+</div>
+{% endblock %}

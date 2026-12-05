@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Review queue{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Review queue</h1>
+    <p class="muted" style="margin:0">Low-confidence captures, unknown faces and PIN fallbacks wait here. Verify the photo, then approve.</p>
+  </div>
+</div>
+
+{% if events %}
+<div class="grid">
+  {% for event in events %}
+  <div class="panel">
+    <div class="page-head" style="margin-bottom:10px">
+      <div>
+        <strong>{{ event.event_type.replace('_', ' ')|capitalize }}</strong>
+        <span class="muted small">· {{ event.ts|localtime }} · {{ event.shift_name or 'unknown shift' }}</span>
+        <div class="small muted" style="margin-top:4px">
+          {% if event.note != 'pin_fallback' %}
+            Confidence: {{ '%.3f'|format(event.confidence) if event.confidence is not none else '—' }} ·
+          {% endif %}
+          Note: {{ event.note or '—' }}
+          {% if event.candidate_name and event.note == 'pin_fallback' %}· Claimed employee: <b>{{ event.candidate_name }}</b>{% endif %}
+          {% if event.candidate_name and event.note != 'pin_fallback' %}· Possible match: <b>{{ event.candidate_name }}</b>{% endif %}
+        </div>
+        {% if event.note == 'pin_fallback' %}
+        <div class="small" style="margin-top:6px;color:#f0b429">
+          PIN fallback: confirm the person in the photo matches the claimed employee before approving.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% if event.image_path %}
+    <div style="margin-bottom:12px">
+      <a href="/admin/review/{{ event.id }}/photo" target="_blank" rel="noopener">
+        <img src="/admin/review/{{ event.id }}/photo" alt="Captured frame for review"
+             style="width:100%;max-height:320px;object-fit:contain;background:#000;border:1px solid var(--line);border-radius:10px;">
+      </a>
+      <div class="small muted" style="margin-top:6px">Snapshot from this attempt. Deleted after you approve or reject.</div>
+    </div>
+    {% else %}
+    <div class="small muted" style="margin-bottom:12px">No photo was saved for this attempt.</div>
+    {% endif %}
+    <form method="post" action="/admin/review/{{ event.id }}">
+      <div class="row">
+        <div class="field" style="flex:2">
+          <label>Employee</label>
+          <select name="employee_id">
+            <option value="">— choose —</option>
+            {% for employee in employees %}
+            <option value="{{ employee.id }}" {{ 'selected' if employee.id == event.employee_id else '' }}>
+              {{ employee.name }}{% if employee.code %} ({{ employee.code }}){% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field" style="flex:2">
+          <label>Note (optional)</label>
+          <input name="note" placeholder="Why are you approving/rejecting this?">
+        </div>
+        <div class="field" style="flex:0 0 auto">
+          <label>&nbsp;</label>
+          <div class="toolbar">
+            <button type="submit" name="decision" value="approve">Approve</button>
+            <button class="danger" type="submit" name="decision" value="reject">Reject</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty">Nothing waiting for review. 🎉</div>
+{% endif %}
+{% endblock %}

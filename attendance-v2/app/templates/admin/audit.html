@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Audit log</h1>
+    <p class="muted" style="margin:0">Changes made through the admin panel, newest first.</p>
+  </div>
+</div>
+
+<div class="panel table-wrap">
+  {% if rows %}
+  <table>
+    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="small">{{ row.ts|localtime }}</td>
+        <td>{{ row.actor }}</td>
+        <td>{{ row.action }}</td>
+        <td class="small muted">{{ row.detail or '' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No audit entries yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

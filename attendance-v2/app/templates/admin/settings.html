@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="muted" style="margin:0">Attendance rules. Secrets stay in <code>.env</code>.</p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:720px">
+  <form method="post" action="/admin/settings">
+    <div class="field">
+      <label for="late_half_day_hours">Late half-day threshold (hours)</label>
+      <input id="late_half_day_hours" name="late_half_day_hours" type="number" min="0" step="0.25" value="{{ values.late_half_day_hours }}">
+      <p class="small muted">A check-in later than this after shift start counts as a half day.</p>
+    </div>
+    <div class="field">
+      <label for="confidence_threshold">Face match threshold (cosine similarity)</label>
+      <input id="confidence_threshold" name="confidence_threshold" type="number" min="0" max="1" step="0.01" value="{{ values.confidence_threshold }}">
+      <p class="small muted">Lower = more matches but more false positives. Start around 0.35 and tune with real captures.</p>
+    </div>
+    <button type="submit">Save settings</button>
+  </form>
+</div>
+
+<h2>Integration status</h2>
+<div class="panel">
+  <table>
+    <tbody>
+      <tr><td>Face mode</td><td><code>{{ config_status.face_mode }}</code>{% if config_status.face_mode == 'mock' %} <span class="badge warn">mock — no real matching</span>{% endif %}</td></tr>
+      <tr><td>Timezone</td><td><code>{{ config_status.timezone }}</code></td></tr>
+    </tbody>
+  </table>
+  <p class="small muted" style="margin-bottom:0">
+    Edit <code>.env</code> and restart to change integrations.
+  </p>
+</div>
+{% endblock %}

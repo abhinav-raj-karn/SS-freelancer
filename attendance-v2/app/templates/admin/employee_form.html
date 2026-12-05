@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit employee' if employee else 'Add employee' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ 'Edit employee' if employee else 'Add employee' }}</h1>
+    <p class="muted" style="margin:0">{{ 'Update details, shift, and PIN.' if employee else 'After saving you will capture the face enrollment.' }}</p>
+  </div>
+  <a class="btn secondary" href="/admin/employees">Back</a>
+</div>
+
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+<div class="panel" style="max-width:760px">
+  <form method="post" action="{{ '/admin/employees/' ~ employee.id ~ '/edit' if employee else '/admin/employees/new' }}">
+    <div class="grid cols-2">
+      <div class="field">
+        <label for="name">Full name</label>
+        <input id="name" name="name" required value="{{ employee.name if employee else '' }}">
+      </div>
+      <div class="field">
+        <label for="code">Employee code (optional, unique)</label>
+        <input id="code" name="code" value="{{ employee.code if employee and employee.code else '' }}">
+      </div>
+      <div class="field">
+        <label for="email">Email (optional)</label>
+        <input id="email" name="email" type="email" value="{{ employee.email if employee and employee.email else '' }}">
+      </div>
+      <div class="field">
+        <label for="default_shift_id">Default shift</label>
+        <select id="default_shift_id" name="default_shift_id">
+          <option value="">— none / auto —</option>
+          {% for shift in shifts %}
+          <option value="{{ shift.id }}" {{ 'selected' if employee and employee.default_shift_id == shift.id else '' }}>
+            {{ shift.name }} ({{ shift.start_time }}–{{ shift.end_time }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="pin">Kiosk PIN fallback (4–8 digits)</label>
+        <input id="pin" name="pin" inputmode="numeric" maxlength="8" value=""
+               placeholder="{{ 'leave blank to keep current' if employee and employee.pin else 'optional' }}">
+      </div>
+    </div>
+    <p class="small muted">PIN fallback still requires a photo and admin approval before it counts.</p>
+    <button type="submit">{{ 'Save changes' if employee else 'Save and enroll face' }}</button>
+  </form>
+</div>
+{% endblock %}

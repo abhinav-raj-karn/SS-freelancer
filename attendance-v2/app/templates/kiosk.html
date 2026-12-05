@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance · {{ company }}</title>
+  <style>
+    :root {
+      --bg: #07121c;
+      --panel: #0e2030;
+      --line: #1f3a52;
+      --text: #eef7fc;
+      --muted: #8fa9bd;
+      --accent: #2dd4bf;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: radial-gradient(900px 600px at 50% -10%, #11324a 0%, var(--bg) 60%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 22px;
+    }
+    .kiosk { width: min(760px, 100%); }
+    .kiosk-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+    .company { font-size: 22px; font-weight: 700; letter-spacing: .3px; }
+    .clock { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .camera-shell {
+      position: relative; border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--line); background: #000;
+      aspect-ratio: 4 / 3; box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+    }
+    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .overlay {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(4, 12, 20, .72); backdrop-filter: blur(2px); text-align: center; padding: 24px;
+    }
+    .overlay.show { display: flex; }
+    .count { font-size: 110px; font-weight: 800; color: var(--accent); line-height: 1; }
+    .overlay .hint { margin-top: 10px; color: var(--text); font-size: 18px; }
+    .result-icon { font-size: 52px; }
+    .result-title { font-size: 30px; font-weight: 750; margin: 8px 0 4px; }
+    .result-sub { color: var(--muted); font-size: 15px; }
+    .result-sub b { color: var(--text); }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+    @media (max-width: 560px) { .actions { grid-template-columns: 1fr; } }
+    .big-btn {
+      appearance: none; border: 0; cursor: pointer; border-radius: 16px;
+      padding: 24px 18px; font-size: 22px; font-weight: 750; font-family: inherit;
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      transition: transform .08s ease, filter .15s ease;
+    }
+    .big-btn:active { transform: scale(.98); }
+    .big-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .big-btn .key { font-size: 30px; }
+    .check-in { background: linear-gradient(180deg, #34d399, #0f9f6e); color: #032018; }
+    .check-out { background: linear-gradient(180deg, #60a5fa, #2563eb); color: #041328; }
+    .status { margin-top: 16px; min-height: 24px; text-align: center; color: var(--muted); font-size: 14.5px; }
+    .pin-row { margin-top: 16px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+    .pin-row input {
+      width: 140px; text-align: center; letter-spacing: .35em; font-size: 18px;
+      padding: 10px; border-radius: 10px; border: 1px solid var(--line);
+      background: #0a1825; color: var(--text); font-family: inherit;
+    }
+    .pin-row button {
+      padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line);
+      background: transparent; color: var(--text); cursor: pointer; font-family: inherit;
+    }
+    .pin-row button:hover { background: var(--panel); }
+    .pin-hint { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+    .camera-error {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      padding: 26px; text-align: center; background: #170c0c; color: #fecaca; font-size: 15px;
+    }
+    .camera-error.show { display: flex; }
+    .footer { margin-top: 18px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
+    .footer a { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="kiosk">
+    <div class="kiosk-head">
+      <div class="company">{{ company }}</div>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+
+    <div class="camera-shell">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas" style="display:none"></canvas>
+      <div class="overlay" id="overlay">
+        <div>
+          <div id="overlayBody"></div>
+        </div>
+      </div>
+      <div class="camera-error" id="cameraError"></div>
+    </div>
+
+    <div class="actions">
+      <button class="big-btn check-in" data-action="check_in" id="btnIn">
+        <span class="key">→</span> Check In
+      </button>
+      <button class="big-btn check-out" data-action="check_out" id="btnOut">
+        <span class="key">←</span> Check Out
+      </button>
+    </div>
+
+    <div class="status" id="status">Press Check In or Check Out when ready.</div>
+
+    <div class="pin-row">
+      <input id="pin" inputmode="numeric" maxlength="8" placeholder="PIN" aria-label="PIN fallback">
+      <select id="pinAction" aria-label="PIN action" style="width:auto;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a1825;color:var(--text);font-family:inherit">
+        <option value="check_in">Check in</option>
+        <option value="check_out">Check out</option>
+      </select>
+      <button id="pinBtn" type="button">Use PIN</button>
+    </div>
+    <div class="pin-hint">If face matching fails, use your PIN and photo — an admin approves it before it counts.</div>
+
+    <div class="footer">
+      <span>Face recognition runs locally on this machine.</span>
+      <a href="/admin">Admin</a>
+    </div>
+  </div>
+
+<script>
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const overlay = document.getElementById('overlay');
+  const overlayBody = document.getElementById('overlayBody');
+  const statusEl = document.getElementById('status');
+  const cameraError = document.getElementById('cameraError');
+  const btnIn = document.getElementById('btnIn');
+  const btnOut = document.getElementById('btnOut');
+  const COUNTDOWN = {{ settings.countdown }};
+  const FRAMES = {{ settings.frames }};
+  let busy = false;
+
+  function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+  function tickClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleString([], {
+      weekday: 'short', day: '2-digit', month: 'short',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+    } catch (err) {
+      cameraError.classList.add('show');
+      cameraError.textContent = 'Camera not available: ' + err.message +
+        '. Check browser permission and that you opened this page over HTTPS or on localhost.';
+    }
+  }
+
+  function snap() {
+    const width = Math.min(video.videoWidth || 640, 960);
+    const height = Math.round(width * (video.videoHeight || 480) / (video.videoWidth || 640));
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, width, height);
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+  }
+
+  function showOverlay(html) {
+    overlayBody.innerHTML = html;
+    overlay.classList.add('show');
+  }
+  function hideOverlay() { overlay.classList.remove('show'); }
+
+  function setBusy(value) {
+    busy = value;
+    btnIn.disabled = value;
+    btnOut.disabled = value;
+  }
+
+  async function capture(action, pin = '') {
+    if (busy) return;
+    setBusy(true);
+    statusEl.textContent = pin ? 'Get ready… (PIN verification)' : 'Get ready…';
+    try {
+      for (let i = COUNTDOWN; i > 0; i--) {
+        showOverlay(`<div class="count">${i}</div><div class="hint">Look straight at the camera</div>`);
+        await sleep(1000);
+      }
+      const label = action === 'check_in' ? 'Checking in…' : 'Checking out…';
+      showOverlay(`<div class="count" style="font-size:44px">📸</div><div class="hint">${label} hold still</div>`);
+      const form = new FormData();
+      form.append('action', action);
+      if (pin) form.append('pin', pin);
+      for (let i = 0; i < FRAMES; i++) {
+        const blob = await snap();
+        if (blob) form.append('frames', blob, `frame-${i}.jpg`);
+        await sleep(320);
+      }
+      const endpoint = pin ? '/api/pin' : '/api/capture';
+      const response = await fetch(endpoint, { method: 'POST', body: form });
+      const data = await response.json();
+      renderResult(data, action);
+    } catch (err) {
+      hideOverlay();
+      statusEl.textContent = 'Something went wrong. Please try again.';
+      showOverlay(`<div class="result-icon">⚠️</div><div class="result-title">Error</div><div class="result-sub">${err.message}</div>`);
+      setTimeout(hideOverlay, 3500);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function actionLabel(action) {
+    return action === 'check_in' ? 'Checked in' : 'Checked out';
+  }
+
+  function renderResult(data, action) {
+    if (data.status === 'matched') {
+      showOverlay(`
+        <div class="result-icon">✅</div>
+        <div class="result-title">${escapeHtml(data.employee)}</div>
+        <div class="result-sub"><b>${actionLabel(data.action)}</b> · ${data.shift || 'Shift'} · ${data.time}</div>
+      `);
+      statusEl.textContent = 'Attendance recorded. Ready for the next person.';
+      setTimeout(hideOverlay, 5000);
+    } else if (data.status === 'review') {
+      showOverlay(`
+        <div class="result-icon">🕒</div>
+        <div class="result-title">Sent for review</div>
+        <div class="result-sub">${escapeHtml(data.message || 'An admin will confirm this entry.')}</div>
+      `);
+      statusEl.textContent = 'Admin review needed. You can also try again.';
+      setTimeout(hideOverlay, 5000);
+    } else {
+      showOverlay(`
+        <div class="result-icon">⚠️</div>
+        <div class="result-title">Not recorded</div>
+        <div class="result-sub">${escapeHtml(data.message || 'Please try again or use your PIN.')}</div>
+      `);
+      statusEl.textContent = data.message || 'Not recorded.';
+      setTimeout(hideOverlay, 4000);
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  async function pinLogin() {
+    if (busy) return;
+    const input = document.getElementById('pin');
+    const pin = input.value.trim();
+    if (!pin) { statusEl.textContent = 'Enter your PIN first.'; return; }
+    const action = document.getElementById('pinAction').value;
+    input.value = '';
+    await capture(action, pin);
+  }
+
+  btnIn.addEventListener('click', () => capture('check_in'));
+  btnOut.addEventListener('click', () => capture('check_out'));
+  document.getElementById('pinBtn').addEventListener('click', pinLogin);
+  document.getElementById('pin').addEventListener('keydown', event => {
+    if (event.key === 'Enter') pinLogin();
+  });
+
+  startCamera();
+</script>
+</body>
+</html>
