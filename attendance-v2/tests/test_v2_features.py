@@ -142,3 +142,86 @@ def test_employee_profile_calendar_shows_statuses(app_client):
     assert "Half day" in html
     assert "Absent" in html  # other working days with no events become absent (past month)
     assert "Attendance calendar" in html
+
+
+def test_paid_holiday_work_creates_pending_overtime(app_client):
+    from app import db as db_module
+    from app.config import APP_TZ
+    from app.services.attendance import recompute_for
+    from app.utils import iso
+
+    _login(app_client)
+    with db_module.db() as connection:
+        cursor = connection.execute(
+            "INSERT INTO employees(name, created_at, active, default_shift_id) VALUES ('Holiday User', ?, 1, 1)",
+            (iso(datetime(2026, 1, 1, tzinfo=APP_TZ)),),
+        )
+        employee_id = cursor.lastrowid
+        connection.execute("INSERT INTO holidays(work_date, name, paid) VALUES ('2026-11-10', 'Festival', 1)")
+        # Worked on paid holiday
+        for t, typ in [("2026-11-10T09:00:00+05:30", "check_in"), ("2026-11-10T18:00:00+05:30", "check_out")]:
+            dt = datetime.fromisoformat(t)
+            connection.execute(
+                "INSERT INTO attendance_events(employee_id,event_type,ts,work_date,shift_id,confidence,status,created_at) "
+                "VALUES (?,?,?,?,?,0.9,'matched',?)",
+                (employee_id, typ, iso(dt), "2026-11-10", 1, iso(dt)),
+            )
+        recompute_for(connection, employee_id, __import__('datetime').date(2026, 11, 10))
+
+        row = connection.execute(
+            "SELECT * FROM overtime_entries WHERE employee_id=? AND work_date='2026-11-10'", (employee_id,)
+        ).fetchone()
+        assert row is not None
+        assert row["status"] == "pending"
+        assert row["minutes"] == 540  # 09:00-18:00
+        assert "paid holiday" in (row["note"] or "").lower()
+
+        daily = connection.execute(
+            "SELECT * FROM daily_attendance WHERE employee_id=? AND work_date='2026-11-10'", (employee_id,)
+        ).fetchone()
+        assert daily["computed_status"] == "present"
+
+
+def test_duplicate_checkin_goes_to_review(app_client, monkeypatch):
+    from app import db as db_module
+    from app.face_service import get_face_service
+    from app.utils import iso, now_utc
+
+    _login(app_client)
+    with db_module.db() as connection:
+        cursor = connection.execute(
+            "INSERT INTO employees(name, created_at, active, default_shift_id) VALUES ('Dup User', ?, 1, 1)",
+            (iso(now_utc()),),
+        )
+        employee_id = cursor.lastrowid
+
+    class FakeFace:
+        def embed_frames(self, images):
+            return {"embedding": b"emb", "valid_frames": len(images)}
+
+        def match(self, embedding, candidates):
+            return (employee_id, 0.99)
+
+    monkeypatch.setattr("app.routes.kiosk.get_face_service", lambda: FakeFace())
+
+    files = [("frames", (f"frame-{i}.jpg", b"img", "image/jpeg")) for i in range(5)]
+    r1 = app_client.post("/api/capture", data={"action": "check_in"}, files=files)
+    assert r1.status_code == 200
+    assert r1.json()["status"] == "matched"
+
+    files2 = [("frames", (f"frame-{i}.jpg", b"img2", "image/jpeg")) for i in range(5)]
+    r2 = app_client.post("/api/capture", data={"action": "check_in"}, files=files2)
+    assert r2.status_code == 200
+    payload = r2.json()
+    assert payload["status"] == "review"
+    assert "already checked in" in payload["message"].lower()
+
+    with db_module.db() as connection:
+        rows = connection.execute(
+            "SELECT status, note FROM attendance_events WHERE employee_id=? AND event_type='check_in' ORDER BY id",
+            (employee_id,),
+        ).fetchall()
+        assert len(rows) == 2
+        assert rows[0]["status"] == "matched"
+        assert rows[1]["status"] == "review_needed"
+        assert rows[1]["note"] == "duplicate_check_in"

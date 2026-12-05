@@ -65,6 +65,7 @@ def _record_review(
     confidence: float = 0.0,
     candidate=None,
     image: bytes | None = None,
+    message: str = "Sent to the admin review queue.",
 ) -> dict:
     moment = now_local()
     shift, work_date = resolve_context(connection, moment, candidate)
@@ -100,7 +101,7 @@ def _record_review(
             )
     return {
         "status": "review",
-        "message": "Sent to the admin review queue.",
+        "message": message,
         "time": parse_iso(event_time).strftime("%d %b %Y, %I:%M %p"),
         "event_id": event_id,
     }
@@ -173,6 +174,20 @@ async def capture(
         employee = connection.execute(
             "SELECT * FROM employees WHERE id = ?", (employee_id,)
         ).fetchone()
+
+        # Enforce one check-in and one check-out per person per work day.
+        moment = now_local()
+        _, work_date = resolve_context(connection, moment, employee)
+        existing = connection.execute(
+            "SELECT 1 FROM attendance_events WHERE employee_id = ? AND work_date = ? "
+            "AND event_type = ? AND status IN ('matched','approved') LIMIT 1",
+            (employee["id"], work_date.isoformat(), action),
+        ).fetchone()
+        if existing:
+            note = f"duplicate_{action}"
+            msg = "Already checked in for this shift/day. Sent for admin review." if action == "check_in" else "Already checked out for this shift/day. Sent for admin review."
+            return JSONResponse(_record_review(connection, action, note, score, employee, image=snapshot, message=msg))
+
         return JSONResponse(_record_event(connection, employee, action, score, "face_match"))
 
 
@@ -201,10 +216,23 @@ async def pin_login(
         ).fetchone()
         if employee is None:
             return JSONResponse(_record_review(connection, action, "invalid_pin", image=snapshot))
-        # A PIN is only a claim. The photo must be approved by an admin before
-        # the event counts as attendance.
+
+        # Same rule as face flow: only first check-in/out is accepted; repeats go to review.
+        moment = now_local()
+        _, work_date = resolve_context(connection, moment, employee)
+        existing = connection.execute(
+            "SELECT 1 FROM attendance_events WHERE employee_id = ? AND work_date = ? "
+            "AND event_type = ? AND status IN ('matched','approved') LIMIT 1",
+            (employee["id"], work_date.isoformat(), action),
+        ).fetchone()
+        if existing:
+            note = f"duplicate_{action}_pin"
+            msg = "Already checked in for this shift/day. Sent for admin review." if action == "check_in" else "Already checked out for this shift/day. Sent for admin review."
+        else:
+            note = "pin_fallback"
+            msg = "Sent to the admin review queue."
         return JSONResponse(
             _record_review(
-                connection, action, "pin_fallback", candidate=employee, image=snapshot
+                connection, action, note, candidate=employee, image=snapshot, message=msg
             )
         )

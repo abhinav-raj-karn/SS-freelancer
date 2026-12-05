@@ -13,6 +13,7 @@ from ..utils import (
     in_shift_window,
     is_working_day,
     now_local,
+    now_utc,
     parse_iso,
     shift_datetime,
 )
@@ -111,6 +112,7 @@ def recompute_for(connection: sqlite3.Connection, employee_id: int, work_date: d
 
     actual_in = min(check_ins) if check_ins else None
     actual_out = max(check_outs) if check_outs else None
+    has_real_checkout = actual_out is not None
     flags: list[str] = []
 
     if actual_in and not actual_out:
@@ -152,6 +154,10 @@ def recompute_for(connection: sqlite3.Connection, employee_id: int, work_date: d
     ).fetchone()["total"]
     if review_count:
         flags.append("review_needed")
+
+    # If someone works on a PAID holiday, create a pending overtime entry for
+    # the actual worked time. Only when a real checkout exists; still needs admin approval.
+    _sync_paid_holiday_overtime(connection, employee_id, work_date, holiday, actual_in, actual_out if has_real_checkout else None)
 
     if holiday and not holiday["paid"]:
         connection.execute(
@@ -209,3 +215,48 @@ def recompute_month(connection: sqlite3.Connection, month: str, employees=None) 
 
 def effective_status(row) -> str:
     return row["manual_status"] or row["computed_status"]
+
+
+def _sync_paid_holiday_overtime(connection: sqlite3.Connection, employee_id: int, work_date: date, holiday, actual_in, actual_out) -> None:
+    """Create/update a pending OT request when work happens on a paid holiday.
+
+    - Only applies to paid holidays with both check-in and check-out.
+    - Uses actual worked time (real timing). Does NOT auto-approve.
+    - Keeps one system-generated entry per employee/date (note-tagged) so
+      recompute is idempotent; it won't overwrite an admin's manual decision.
+    """
+    note_tag = "[auto] Worked on paid holiday"
+    existing = connection.execute(
+        "SELECT id, status, note FROM overtime_entries WHERE employee_id = ? AND work_date = ? AND note LIKE ?",
+        (employee_id, work_date.isoformat(), note_tag + "%"),
+    ).fetchone()
+
+    is_paid_holiday = bool(holiday and holiday["paid"])
+    if not (is_paid_holiday and actual_in and actual_out and actual_out > actual_in):
+        # Remove only a still-pending auto entry if it no longer applies.
+        if existing and existing["status"] == "pending":
+            connection.execute("DELETE FROM overtime_entries WHERE id = ?", (existing["id"],))
+        return
+
+    minutes = int((actual_out - actual_in).total_seconds() // 60)
+    if minutes <= 0:
+        return
+    start_time = actual_in.astimezone(APP_TZ).strftime("%H:%M")
+    end_time = actual_out.astimezone(APP_TZ).strftime("%H:%M")
+    full_note = f"{note_tag} ({start_time}-{end_time})"
+
+    if existing is None:
+        connection.execute(
+            "INSERT INTO overtime_entries(employee_id, work_date, start_time, end_time, minutes, note, status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)",
+            (employee_id, work_date.isoformat(), start_time, end_time, minutes, full_note, iso(now_utc())),
+        )
+        return
+
+    # Don't override an admin decision; only refresh while still pending.
+    if existing["status"] != "pending":
+        return
+    connection.execute(
+        "UPDATE overtime_entries SET start_time=?, end_time=?, minutes=?, note=? WHERE id=?",
+        (start_time, end_time, minutes, full_note, existing["id"]),
+    )
