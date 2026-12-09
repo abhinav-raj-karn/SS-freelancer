@@ -16,6 +16,11 @@
       <p class="small muted">A check-in later than this after shift start counts as a half day.</p>
     </div>
     <div class="field">
+      <label for="early_checkout_grace_minutes">Early checkout grace (minutes)</label>
+      <input id="early_checkout_grace_minutes" name="early_checkout_grace_minutes" type="number" min="0" step="1" value="{{ values.early_checkout_grace_minutes }}">
+      <p class="small muted">Checkout within this many minutes before shift end is fine. Earlier checkout becomes a half day. If total worked time is under 4 hours, it becomes absent.</p>
+    </div>
+    <div class="field">
       <label for="confidence_threshold">Face match threshold (cosine similarity)</label>
       <input id="confidence_threshold" name="confidence_threshold" type="number" min="0" max="1" step="0.01" value="{{ values.confidence_threshold }}">
       <p class="small muted">Lower = more matches but more false positives. Start around 0.35 and tune with real captures.</p>

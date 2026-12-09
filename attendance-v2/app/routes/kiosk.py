@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from ..config import CAPTURE_FRAMES, COMPANY_NAME, COUNTDOWN_SECONDS, REVIEW_DIR
+from ..config import APP_TZ, CAPTURE_FRAMES, COMPANY_NAME, COUNTDOWN_SECONDS, REVIEW_DIR
 from ..db import db, get_setting
 from ..face_service import get_face_service
 from ..services.attendance import recompute_for, resolve_context
@@ -52,7 +52,7 @@ def _record_event(connection, employee, action: str, confidence: float, note: st
         "action": action,
         "work_date": work_date.isoformat(),
         "shift": shift["name"] if shift else "",
-        "time": parse_iso(event_time).strftime("%d %b %Y, %I:%M %p"),
+        "time": parse_iso(event_time).astimezone(APP_TZ).strftime("%d %b %Y, %I:%M %p"),
         "confidence": round(confidence, 3),
         "event_id": cursor.lastrowid,
     }
@@ -102,7 +102,7 @@ def _record_review(
     return {
         "status": "review",
         "message": message,
-        "time": parse_iso(event_time).strftime("%d %b %Y, %I:%M %p"),
+        "time": parse_iso(event_time).astimezone(APP_TZ).strftime("%d %b %Y, %I:%M %p"),
         "event_id": event_id,
     }
 

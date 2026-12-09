@@ -47,6 +47,7 @@
     <span><span class="badge warn">half day</span></span>
     <span><span class="badge bad">absent</span></span>
     <span><span class="badge">holiday / no record</span></span>
+    <span class="small muted">Times shown as in–out with worked hours.</span>
   </div>
   <div class="table-wrap">
     <table class="calendar">
@@ -67,6 +68,9 @@
             {% endif %}
             {% if cell.actual_in or cell.actual_out %}
               <div class="small muted" style="margin-top:6px">{{ cell.actual_in|timeonly if cell.actual_in else '—' }} - {{ cell.actual_out|timeonly if cell.actual_out else '—' }}</div>
+            {% endif %}
+            {% if cell.worked %}
+              <div class="small muted">Worked {{ cell.worked }}</div>
             {% endif %}
             {% if cell.holiday %}<div class="small muted">{{ cell.holiday }}</div>{% endif %}
             {% if cell.flags %}<div class="small muted" style="margin-top:4px">{{ cell.flags }}</div>{% endif %}

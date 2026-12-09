@@ -143,9 +143,32 @@ def recompute_for(connection: sqlite3.Connection, employee_id: int, work_date: d
         else:
             status, units = "present", 0.0
 
+        # Early checkout rules (only for real checkouts, not auto-closed missing_out).
+        if has_real_checkout and actual_out and actual_out > actual_in:
+            worked_minutes = (actual_out - actual_in).total_seconds() / 60
+            grace_minutes = float(get_setting(connection, "early_checkout_grace_minutes", "30"))
+            early_by_minutes = (scheduled_out - actual_out).total_seconds() / 60
+            if worked_minutes < 240:
+                status, units = "absent", 1.0
+                flags.append("worked_lt_4h")
+            elif early_by_minutes > grace_minutes:
+                # Within 30 min (default grace) of shift end is OK; earlier is half day.
+                # Do not override a late-over-limit half day, but do flag it.
+                if status == "present":
+                    status, units = "half_day", 0.5
+                flags.append("early_checkout")
+
         if holiday and holiday["paid"]:
-            status = "present" if status != "absent" else "holiday"
-            units = 0.0 if status == "present" else units
+            # Paid holiday: working is present (no absence deduction). Keep absence
+            # only when they didn't actually work a meaningful duration.
+            if status == "absent" and flags and "worked_lt_4h" in flags:
+                # Worked but too short on a paid holiday: count as half day, not absent.
+                status, units = "half_day", 0.0
+            elif status == "absent":
+                status, units = "holiday", 0.0
+            else:
+                status = "present"
+                units = 0.0
 
     review_count = connection.execute(
         "SELECT COUNT(*) AS total FROM attendance_events "

@@ -203,7 +203,7 @@
       for (let i = 0; i < FRAMES; i++) {
         const blob = await snap();
         if (blob) form.append('frames', blob, `frame-${i}.jpg`);
-        await sleep(320);
+        if (i < FRAMES - 1) await sleep(80);
       }
       const endpoint = pin ? '/api/pin' : '/api/capture';
       const response = await fetch(endpoint, { method: 'POST', body: form });

@@ -113,6 +113,7 @@ CREATE INDEX IF NOT EXISTS idx_overtime_date ON overtime_entries(work_date);
 DEFAULT_SETTINGS = {
     "confidence_threshold": "0.35",
     "late_half_day_hours": "4",
+    "early_checkout_grace_minutes": "30",
 }
 
 # Example timings only. Edit them in Admin -> Shifts once you have the sheet.

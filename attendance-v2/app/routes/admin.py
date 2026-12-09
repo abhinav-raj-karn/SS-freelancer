@@ -20,7 +20,7 @@ from ..db import audit, db, get_setting, set_setting
 from ..face_service import get_face_service
 from ..services.attendance import effective_status, recompute_for, recompute_month
 from ..templating import templates
-from ..utils import iso, now_local, now_utc
+from ..utils import iso, now_local, now_utc, parse_iso
 
 router = APIRouter(prefix="/admin")
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
@@ -356,6 +356,12 @@ def employee_profile(request: Request, employee_id: int, month: str = "", admin:
             status = "holiday"
         if status in counts:
             counts[status] += 1
+        worked = None
+        if row and row["actual_in"] and row["actual_out"]:
+            ain = parse_iso(row["actual_in"])
+            aout = parse_iso(row["actual_out"])
+            if ain and aout and aout > ain:
+                worked = _format_minutes(int((aout - ain).total_seconds() // 60))
         week.append({
             "day": day,
             "date": work_date,
@@ -364,6 +370,7 @@ def employee_profile(request: Request, employee_id: int, month: str = "", admin:
             "is_today": work_date == today,
             "actual_in": row["actual_in"] if row else None,
             "actual_out": row["actual_out"] if row else None,
+            "worked": worked,
             "flags": row["flags"] if row else None,
         })
         if len(week) == 7:
@@ -968,6 +975,7 @@ def settings(request: Request, admin: bool = Depends(admin_required)):
         values = {
             "confidence_threshold": get_setting(connection, "confidence_threshold", "0.35"),
             "late_half_day_hours": get_setting(connection, "late_half_day_hours", "4"),
+            "early_checkout_grace_minutes": get_setting(connection, "early_checkout_grace_minutes", "30"),
         }
     return render(
         request,
@@ -984,13 +992,15 @@ def settings(request: Request, admin: bool = Depends(admin_required)):
 def settings_save(
     confidence_threshold: str = Form(...),
     late_half_day_hours: str = Form(...),
+    early_checkout_grace_minutes: str = Form(...),
     admin: bool = Depends(admin_required),
 ):
     with db() as connection:
         threshold = min(1.0, max(0.0, as_float(confidence_threshold, 0.35)))
         set_setting(connection, "confidence_threshold", str(threshold))
         set_setting(connection, "late_half_day_hours", str(max(0.0, as_float(late_half_day_hours, 4))))
-        audit(connection, "settings_update", "confidence/late threshold")
+        set_setting(connection, "early_checkout_grace_minutes", str(max(0.0, as_float(early_checkout_grace_minutes, 30))))
+        audit(connection, "settings_update", "confidence/late/early-checkout threshold")
     return RedirectResponse("/admin/settings", status_code=303)
 
 

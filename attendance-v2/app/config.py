@@ -45,5 +45,5 @@ except Exception:  # pragma: no cover - invalid env should not crash import
 # whole app can be exercised without a webcam or a model download.
 FACE_MODE = os.getenv("FACE_MODE", "real").lower()
 
-COUNTDOWN_SECONDS = int(os.getenv("COUNTDOWN_SECONDS", "3"))
-CAPTURE_FRAMES = int(os.getenv("CAPTURE_FRAMES", "5"))
+COUNTDOWN_SECONDS = int(os.getenv("COUNTDOWN_SECONDS", "2"))
+CAPTURE_FRAMES = int(os.getenv("CAPTURE_FRAMES", "3"))
