@@ -35,6 +35,7 @@ def test_night_shift_after_midnight_belongs_to_previous_day(connection):
 def test_late_more_than_four_hours_is_half_day(connection):
     employee_id = add_employee(connection)
     day = date(2026, 11, 2)
+    # Late by >4h and also worked <4h total => absent under early/short-work rule.
     add_event(connection, employee_id, "check_in", datetime(2026, 11, 2, 14, 30, tzinfo=APP_TZ))
     add_event(connection, employee_id, "check_out", datetime(2026, 11, 2, 17, 10, tzinfo=APP_TZ))
     recompute_for(connection, employee_id, day)
@@ -42,8 +43,9 @@ def test_late_more_than_four_hours_is_half_day(connection):
         "SELECT * FROM daily_attendance WHERE employee_id = ? AND work_date = ?",
         (employee_id, day.isoformat()),
     ).fetchone()
-    assert row["computed_status"] == "half_day"
-    assert row["absence_units"] == 0.5
+    assert row["computed_status"] == "absent"
+    assert row["absence_units"] == 1.0
+    assert "worked_lt_4h" in (row["flags"] or "")
 
 
 def test_on_time_check_in_is_present(connection):

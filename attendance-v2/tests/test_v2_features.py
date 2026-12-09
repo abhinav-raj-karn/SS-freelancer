@@ -122,16 +122,16 @@ def test_employee_profile_calendar_shows_statuses(app_client):
             "VALUES (?,?,?,?,?,0.9,'matched',?)",
             (employee_id, "check_out", iso(datetime(2026, 11, 2, 17, 5, tzinfo=APP_TZ)), "2026-11-02", 1, iso(datetime(2026, 11, 2, 17, 5, tzinfo=APP_TZ))),
         )
-        # Half day (late > 4h)
+        # Half day (early checkout, but worked >= 4h)
         connection.execute(
             "INSERT INTO attendance_events(employee_id,event_type,ts,work_date,shift_id,confidence,status,created_at) "
             "VALUES (?,?,?,?,?,0.9,'matched',?)",
-            (employee_id, "check_in", iso(datetime(2026, 11, 3, 14, 30, tzinfo=APP_TZ)), "2026-11-03", 1, iso(datetime(2026, 11, 3, 14, 30, tzinfo=APP_TZ))),
+            (employee_id, "check_in", iso(datetime(2026, 11, 3, 9, 0, tzinfo=APP_TZ)), "2026-11-03", 1, iso(datetime(2026, 11, 3, 9, 0, tzinfo=APP_TZ))),
         )
         connection.execute(
             "INSERT INTO attendance_events(employee_id,event_type,ts,work_date,shift_id,confidence,status,created_at) "
             "VALUES (?,?,?,?,?,0.9,'matched',?)",
-            (employee_id, "check_out", iso(datetime(2026, 11, 3, 17, 10, tzinfo=APP_TZ)), "2026-11-03", 1, iso(datetime(2026, 11, 3, 17, 10, tzinfo=APP_TZ))),
+            (employee_id, "check_out", iso(datetime(2026, 11, 3, 15, 30, tzinfo=APP_TZ)), "2026-11-03", 1, iso(datetime(2026, 11, 3, 15, 30, tzinfo=APP_TZ))),
         )
 
     resp = app_client.get(f"/admin/employees/{employee_id}?month=2026-11")
@@ -225,3 +225,50 @@ def test_duplicate_checkin_goes_to_review(app_client, monkeypatch):
         assert rows[0]["status"] == "matched"
         assert rows[1]["status"] == "review_needed"
         assert rows[1]["note"] == "duplicate_check_in"
+
+
+def test_early_checkout_rules(app_client):
+    """Early checkout: within grace = present; before grace = half day; <4h worked = absent."""
+    from app import db as db_module
+    from app.config import APP_TZ
+    from app.services.attendance import recompute_for
+    from app.utils import iso
+
+    _login(app_client)
+    with db_module.db() as connection:
+        cursor = connection.execute(
+            "INSERT INTO employees(name, created_at, active, default_shift_id) VALUES ('Early User', ?, 1, 1)",
+            (iso(datetime(2026, 1, 1, tzinfo=APP_TZ)),),
+        )
+        employee_id = cursor.lastrowid
+
+        def set_day(d, in_h, in_m, out_h, out_m):
+            connection.execute("DELETE FROM attendance_events WHERE employee_id=? AND work_date=?", (employee_id, d))
+            connection.execute("DELETE FROM daily_attendance WHERE employee_id=? AND work_date=?", (employee_id, d))
+            for (hh, mm, typ) in [(in_h, in_m, "check_in"), (out_h, out_m, "check_out")]:
+                dt = datetime(2026, 11, int(d[-2:]), hh, mm, tzinfo=APP_TZ)
+                connection.execute(
+                    "INSERT INTO attendance_events(employee_id,event_type,ts,work_date,shift_id,confidence,status,created_at) "
+                    "VALUES (?,?,?,?,?,0.9,'matched',?)",
+                    (employee_id, typ, iso(dt), d, 1, iso(dt)),
+                )
+            recompute_for(connection, employee_id, __import__('datetime').date(2026, 11, int(d[-2:])))
+
+        # 2026-11-02: checkout 25 min before 17:00 (within 30 min grace) => present
+        set_day("2026-11-02", 9, 0, 16, 35)
+        row = connection.execute("SELECT computed_status, flags FROM daily_attendance WHERE employee_id=? AND work_date='2026-11-02'", (employee_id,)).fetchone()
+        assert row["computed_status"] == "present"
+        assert "early_checkout" not in (row["flags"] or "")
+
+        # 2026-11-04: checkout 60 min before end (early) but worked 7h => half day
+        set_day("2026-11-04", 9, 0, 16, 0)
+        row = connection.execute("SELECT computed_status, flags FROM daily_attendance WHERE employee_id=? AND work_date='2026-11-04'", (employee_id,)).fetchone()
+        assert row["computed_status"] == "half_day"
+        assert "early_checkout" in (row["flags"] or "")
+
+        # 2026-11-06: worked only 3 hours (<4h) => absent
+        set_day("2026-11-06", 9, 0, 12, 0)
+        row = connection.execute("SELECT computed_status, flags, absence_units FROM daily_attendance WHERE employee_id=? AND work_date='2026-11-06'", (employee_id,)).fetchone()
+        assert row["computed_status"] == "absent"
+        assert row["absence_units"] == 1.0
+        assert "worked_lt_4h" in (row["flags"] or "")
